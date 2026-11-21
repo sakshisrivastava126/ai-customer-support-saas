@@ -128,7 +128,8 @@ server/
   scripts/
     createVectorIndex.js       npm run index:create: creates the Atlas vector index, safe to rerun
 client/
-  index.html  vite.config.js  tailwind.config.js  package.json
+  index.html  vite.config.js  package.json  .env.example
+                               Tailwind CSS 4 via @tailwindcss/vite; no tailwind.config.js (theme in styles/index.css)
   src/
     main.jsx                   React root + router
     App.jsx                    Routes and layout
@@ -139,17 +140,29 @@ client/
     hooks/
       useDocuments.js          List + polling while any document is processing
       useChat.js               Message list state, send(), streaming assembly
+      useApiGet.js             GET with loading/error state, abort on unmount, reload()
+      useApiForm.js            Form values, API field errors, submit state
+      useDocumentTitle.js      Sets the browser tab title per page
     pages/
       LoginPage.jsx  SignupPage.jsx
       admin/DocumentsPage.jsx        Upload + table with StatusBadge, delete
       admin/ConversationsPage.jsx    Paginated list, "unanswered only" filter
       admin/TranscriptPage.jsx       Full message thread with sources + feedback
       admin/UnansweredPage.jsx       Questions the bot couldn't answer
+      admin/TeamPage.jsx             Admin-only: create staff users (POST /users)
+      NotFoundPage.jsx               Unknown client routes
       ChatPage.jsx                   Public chat at /chat/:slug
     components/
       ProtectedRoute.jsx  AdminLayout.jsx  StatusBadge.jsx  FileUpload.jsx
       ChatWindow.jsx  MessageBubble.jsx  Citations.jsx  FeedbackButtons.jsx
-    styles/index.css           Tailwind directives
+      AuthLayout.jsx  BrandMark.jsx  Button.jsx  ConfirmDialog.jsx  CopyChatLinkButton.jsx
+      FormField.jsx  Icons.jsx  PageHeader.jsx  PageState.jsx  Pagination.jsx  Spinner.jsx
+    utils/
+      apiErrors.js             API validation details → per-field messages
+      format.js                Date, relative time and plural formatting
+      roles.js                 Role constants and each role's home page
+      searchParams.js          ?page= read/write helpers
+    styles/index.css           Tailwind import, @theme accent color tokens, base focus styles
 widget/                        STRETCH: placeholder only during the MVP
   README.md                    Planned: Vite library build, Shadow DOM, public key auth
 ```
