@@ -161,3 +161,28 @@ export function ChevronRightIcon(props) {
     </Icon>
   );
 }
+
+export function SendIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 12 20 4.5l-6.5 15-2.5-6.5z" />
+      <path d="m11 13 9-8.5" />
+    </Icon>
+  );
+}
+
+export function PlusIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+export function ArrowDownIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </Icon>
+  );
+}

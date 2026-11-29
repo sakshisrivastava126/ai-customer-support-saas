@@ -26,6 +26,25 @@ export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
+export function apiUrl(path) {
+  if (!API_BASE_URL) throw new ApiError(0, 'CONFIG_ERROR', MISSING_BASE_URL_MESSAGE);
+  return `${API_BASE_URL}${path}`;
+}
+
+export function networkError() {
+  return new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+}
+
+function toApiError(status, data) {
+  const error = data?.error;
+  return new ApiError(
+    status,
+    error?.code ?? 'UNEXPECTED_ERROR',
+    error?.message ?? UNEXPECTED_ERROR_MESSAGE,
+    error?.details,
+  );
+}
+
 async function readJson(response) {
   const text = await response.text();
   if (!text) return null;
@@ -34,6 +53,10 @@ async function readJson(response) {
   } catch {
     return null;
   }
+}
+
+export async function errorFromResponse(response) {
+  return toApiError(response.status, await readJson(response));
 }
 
 function buildRequestInit(method, body, signal, token) {
@@ -45,16 +68,15 @@ function buildRequestInit(method, body, signal, token) {
   return { method, headers, body: payload, signal };
 }
 
-export async function request(path, { method = 'GET', body, signal } = {}) {
-  if (!API_BASE_URL) throw new ApiError(0, 'CONFIG_ERROR', MISSING_BASE_URL_MESSAGE);
-
-  const token = authToken;
+export async function request(path, { method = 'GET', body, signal, auth = true } = {}) {
+  const url = apiUrl(path);
+  const token = auth ? authToken : null;
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, buildRequestInit(method, body, signal, token));
+    response = await fetch(url, buildRequestInit(method, body, signal, token));
   } catch (err) {
     if (err.name === 'AbortError') throw err;
-    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+    throw networkError();
   }
 
   if (response.status === HTTP_NO_CONTENT) return null;
@@ -63,13 +85,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
 
   if (response.status === HTTP_UNAUTHORIZED && token && token === authToken) unauthorizedHandler?.();
 
-  const error = data?.error;
-  throw new ApiError(
-    response.status,
-    error?.code ?? 'UNEXPECTED_ERROR',
-    error?.message ?? UNEXPECTED_ERROR_MESSAGE,
-    error?.details,
-  );
+  throw toApiError(response.status, data);
 }
 
 export const http = {

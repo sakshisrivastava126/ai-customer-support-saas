@@ -154,11 +154,13 @@ client/
       ChatPage.jsx                   Public chat at /chat/:slug
     components/
       ProtectedRoute.jsx  AdminLayout.jsx  StatusBadge.jsx  FileUpload.jsx
-      ChatWindow.jsx  MessageBubble.jsx  Citations.jsx  FeedbackButtons.jsx
+      ChatWindow.jsx  MessageBubble.jsx  Citations.jsx  FeedbackButtons.jsx  ChatComposer.jsx
       AuthLayout.jsx  BrandMark.jsx  Button.jsx  ConfirmDialog.jsx  CopyChatLinkButton.jsx
       FormField.jsx  Icons.jsx  PageHeader.jsx  PageState.jsx  Pagination.jsx  Spinner.jsx
     utils/
       apiErrors.js             API validation details → per-field messages
+      chatErrors.js            Chat error codes → visitor-facing messages, retryable or not
+      chatSession.js           Per-slug visitorId + conversationId in localStorage (memory fallback)
       format.js                Date, relative time and plural formatting
       roles.js                 Role constants and each role's home page
       searchParams.js          ?page= read/write helpers
