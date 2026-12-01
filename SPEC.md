@@ -444,7 +444,7 @@ Human message template:
 | MONGODB_URI | Atlas connection string | `mongodb+srv://user:pass@cluster0.x.mongodb.net/supportbot` |
 | JWT_SECRET | HS256 signing secret, ≥ 32 chars | `change-me-to-64-random-chars` |
 | JWT_EXPIRES_IN | Token lifetime | `1d` |
-| CLIENT_ORIGIN | Comma-separated CORS allowlist | `http://localhost:5173,https://supportbot.vercel.app` |
+| CLIENT_ORIGIN | Comma-separated CORS allowlist | `http://localhost:5170,https://supportbot.vercel.app` |
 | PUBLIC_API_ORIGIN | Public origin of this API (no path), used in the widget embed snippet | `http://localhost:5004` |
 | GOOGLE_API_KEY | Gemini API key | `AIza...` |
 | LLM_MODEL | Chat model name | `gemini-3.5-flash-lite` (assumed) |
