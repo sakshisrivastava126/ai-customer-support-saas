@@ -67,6 +67,8 @@ Visitor (React /chat/:slug)    Express API                                   Gem
   |----------------------------->| rate limit → validate (≤1000 chars) → resolve slug → tenantId
   |                              | load/create Conversation (tenantId + visitorId must match)
   |                              | save user Message
+  |                              | small talk (greeting/thanks/goodbye)? → stream canned reply,
+  |                              |   answered=true, no sources, no LLM or embedding call; done
   |                              | load last 8 Messages (history)
   |                              | rewrite: history + message → standalone question ---> LLM (temp 0)
   |                              | embed standalone question ----------------------------> embeddings
@@ -113,6 +115,7 @@ server/
       vectorStore.service.js   insertChunks(), searchChunks({tenantId, embedding, k}) via $vectorSearch
       rag.service.js           rewriteQuery(), retrieve(), buildContext(), streamAnswer()
       conversation.service.js  Conversation/Message persistence, history, unanswered list
+      smallTalk.service.js     detectSmallTalk(message) → "greeting"|"thanks"|"goodbye"|null, smallTalkReply()
       widget.service.js        Widget key generation/rotation, allowed origins, key lookup, widget.js path
     ai/
       provider.js              ONLY file importing a provider SDK: getChatModel(), getEmbeddings()

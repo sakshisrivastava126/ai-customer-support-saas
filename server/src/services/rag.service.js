@@ -3,6 +3,7 @@ import { config } from '../config/env.js';
 import { EMBEDDING_TASK_TYPES, getChatModel, getEmbeddings } from '../ai/provider.js';
 import { ANSWER_PROMPT, REWRITE_PROMPT, formatFallbackText } from '../ai/prompts.js';
 import * as conversationService from './conversation.service.js';
+import { detectSmallTalk, smallTalkReply } from './smallTalk.service.js';
 import { searchChunks } from './vectorStore.service.js';
 
 const REWRITE_TEMPERATURE = 0;
@@ -99,6 +100,21 @@ function event(name, data) {
   return { event: name, data };
 }
 
+async function* replyToSmallTalk(tenant, conversationId, { kind, message, messageId, startedAt }) {
+  const reply = smallTalkReply(kind, tenant.name);
+  yield event('token', { text: reply });
+  await conversationService.saveAssistantMessage(tenant._id, conversationId, {
+    messageId,
+    content: reply,
+    query: message,
+    sources: [],
+    answered: true,
+    latencyMs: Date.now() - startedAt,
+  });
+  yield event('sources', { sources: [] });
+  yield event('done', { answered: true });
+}
+
 export async function* streamChatReply(tenant, { message, conversationId, visitorId }, { signal, channel } = {}) {
   const startedAt = Date.now();
   const tenantId = tenant._id;
@@ -116,6 +132,17 @@ export async function* streamChatReply(tenant, { message, conversationId, visito
     conversationId: String(conversation._id),
     messageId: String(assistantMessageId),
   });
+
+  const smallTalk = detectSmallTalk(message);
+  if (smallTalk) {
+    yield* replyToSmallTalk(tenant, conversation._id, {
+      kind: smallTalk,
+      message,
+      messageId: assistantMessageId,
+      startedAt,
+    });
+    return;
+  }
 
   const history = await conversationService.getHistoryBefore(tenantId, conversation._id, {
     excludeMessageId: userMessage._id,
