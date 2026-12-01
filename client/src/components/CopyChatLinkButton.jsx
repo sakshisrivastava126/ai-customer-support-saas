@@ -1,35 +1,18 @@
-import { useEffect, useState } from 'react';
 import Button from './Button.jsx';
 import { CheckIcon, LinkIcon } from './Icons.jsx';
-
-const COPIED_RESET_MS = 2000;
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard.js';
 
 export function chatUrlFor(slug) {
   return `${window.location.origin}/chat/${slug}`;
 }
 
 export default function CopyChatLinkButton({ slug, variant = 'secondary', className = '' }) {
-  const [copyState, setCopyState] = useState('idle');
+  const { copyState, copy } = useCopyToClipboard();
   const chatUrl = chatUrlFor(slug);
-
-  useEffect(() => {
-    if (copyState !== 'copied') return undefined;
-    const timer = setTimeout(() => setCopyState('idle'), COPIED_RESET_MS);
-    return () => clearTimeout(timer);
-  }, [copyState]);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(chatUrl);
-      setCopyState('copied');
-    } catch {
-      setCopyState('failed');
-    }
-  }
 
   return (
     <div className={className}>
-      <Button variant={variant} className="w-full" onClick={copyLink} title={chatUrl}>
+      <Button variant={variant} className="w-full" onClick={() => copy(chatUrl)} title={chatUrl}>
         {copyState === 'copied' ? <CheckIcon className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
         {copyState === 'copied' ? 'Copied' : 'Copy chat link'}
       </Button>

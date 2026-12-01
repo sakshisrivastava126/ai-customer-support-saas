@@ -1,0 +1,13 @@
+{
+  "name": "supportbot-widget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "demo": "vite --config vite.demo.config.js"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}

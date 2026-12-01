@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { ROLES, ROLE_LABELS } from '../utils/roles.js';
 import BrandMark from './BrandMark.jsx';
 import CopyChatLinkButton from './CopyChatLinkButton.jsx';
-import { ChatIcon, CloseIcon, DocumentIcon, LogoutIcon, MenuIcon, QuestionIcon, UsersIcon } from './Icons.jsx';
+import { ChatIcon, CloseIcon, CodeIcon, DocumentIcon, LogoutIcon, MenuIcon, QuestionIcon, UsersIcon } from './Icons.jsx';
 
 const NAV_ITEMS = [
   { to: '/admin/documents', label: 'Documents', icon: DocumentIcon, roles: [ROLES.ADMIN] },
   { to: '/admin/conversations', label: 'Conversations', icon: ChatIcon, roles: [ROLES.ADMIN, ROLES.STAFF] },
   { to: '/admin/unanswered', label: 'Unanswered', icon: QuestionIcon, roles: [ROLES.ADMIN, ROLES.STAFF] },
+  { to: '/admin/widget', label: 'Widget', icon: CodeIcon, roles: [ROLES.ADMIN] },
   { to: '/admin/team', label: 'Team', icon: UsersIcon, roles: [ROLES.ADMIN] },
 ];
 

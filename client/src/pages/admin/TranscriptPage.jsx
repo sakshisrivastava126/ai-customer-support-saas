@@ -1,4 +1,5 @@
 import { Link, useLocation, useParams } from 'react-router';
+import ChannelBadge from '../../components/ChannelBadge.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import { buttonClassName } from '../../components/Button.jsx';
 import { ArrowLeftIcon, ChatIcon, CheckIcon, AlertIcon, ThumbDownIcon, ThumbUpIcon } from '../../components/Icons.jsx';
@@ -204,7 +205,15 @@ export default function TranscriptPage() {
 
   return (
     <>
-      <PageHeader title={conversation.title || UNTITLED_CONVERSATION} description={pluralize(messages.length, 'message')}>
+      <PageHeader
+        title={conversation.title || UNTITLED_CONVERSATION}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {pluralize(messages.length, 'message')}
+            <ChannelBadge channel={conversation.channel} />
+          </span>
+        }
+      >
         {backLink}
       </PageHeader>
       <TranscriptHeader conversation={conversation} />

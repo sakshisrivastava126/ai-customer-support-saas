@@ -1,4 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router';
+import ChannelBadge from '../../components/ChannelBadge.jsx';
 import CopyChatLinkButton from '../../components/CopyChatLinkButton.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import Pagination from '../../components/Pagination.jsx';
@@ -48,6 +49,7 @@ function ConversationRow({ conversation, backTo }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="truncate font-medium text-stone-900">{conversation.title || UNTITLED_CONVERSATION}</p>
+            <ChannelBadge channel={conversation.channel} />
             <UnansweredBadge count={conversation.unansweredCount} />
           </div>
           <p className="mt-1 text-xs text-stone-500">

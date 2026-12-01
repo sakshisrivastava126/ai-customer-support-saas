@@ -25,7 +25,8 @@ SupportBot is a multi-tenant SaaS for small and medium businesses that want an A
 
 ### Embeddable widget (moved from STRETCH)
 - **Backend: built.** Per-tenant public widget keys with rotation, per-tenant allowed origins, widget routes `/api/widget/:key/*` with their own CORS, admin widget settings routes, `GET /widget.js`, and the conversation `channel` field (sections 5, 6 and 10).
-- **Widget bundle: in progress.** `widget/dist/widget.js`, a Shadow DOM bundle loaded by the embed snippet.
+- **Widget bundle: built.** `widget/dist/widget.js`, a plain-JavaScript IIFE loaded by the embed snippet. It renders a floating chat button and panel inside a Shadow DOM, with the same chat behavior as `/chat/:slug` (streaming, citations, sources, feedback, retry, new conversation). `widget/demo` is a cross-origin test page.
+- **Admin Widget page: built.** Admin-only page with the embed snippet and copy button, the allowed-websites list, and key rotation with a confirmation. Conversations show a Link or Widget channel badge.
 
 ### STRETCH (not designed here; do not build until the MVP is done)
 - Evaluation golden set (question → expected answer/source) and scoring script
@@ -147,7 +148,7 @@ client/
     App.jsx                    Routes and layout
     api/
       http.js                  fetch wrapper: base URL, JSON, Bearer token, error parsing
-      chatStream.js            POST + ReadableStream SSE parser → onMeta/onToken/onSources/onDone/onError
+      chatStream.js            POST + ReadableStream read with shared/sseParser.js → onMeta/onToken/onSources/onDone/onError
     context/AuthContext.jsx    token/user/tenant state; token kept in localStorage (assumed)
     hooks/
       useDocuments.js          List + polling while any document is processing
@@ -155,6 +156,7 @@ client/
       useApiGet.js             GET with loading/error state, abort on unmount, reload()
       useApiForm.js            Form values, API field errors, submit state
       useDocumentTitle.js      Sets the browser tab title per page
+      useCopyToClipboard.js    copy(text) with idle/copied/failed state
     pages/
       LoginPage.jsx  SignupPage.jsx
       admin/DocumentsPage.jsx        Upload + table with StatusBadge, delete
@@ -162,6 +164,7 @@ client/
       admin/TranscriptPage.jsx       Full message thread with sources + feedback
       admin/UnansweredPage.jsx       Questions the bot couldn't answer
       admin/TeamPage.jsx             Admin-only: create staff users (POST /users)
+      admin/WidgetPage.jsx           Admin-only: embed snippet, allowed websites, key rotation
       NotFoundPage.jsx               Unknown client routes
       ChatPage.jsx                   Public chat at /chat/:slug
     components/
@@ -169,17 +172,42 @@ client/
       ChatWindow.jsx  MessageBubble.jsx  Citations.jsx  FeedbackButtons.jsx  ChatComposer.jsx
       AuthLayout.jsx  BrandMark.jsx  Button.jsx  ConfirmDialog.jsx  CopyChatLinkButton.jsx
       FormField.jsx  Icons.jsx  PageHeader.jsx  PageState.jsx  Pagination.jsx  Spinner.jsx
+      ChannelBadge.jsx               "Link" or "Widget" badge for a conversation's channel
     utils/
-      apiErrors.js             API validation details → per-field messages
+      apiErrors.js             API validation details → per-field and per-list-item messages
       chatErrors.js            Chat error codes → visitor-facing messages, retryable or not
-      chatSession.js           Per-slug visitorId + conversationId in localStorage (memory fallback)
+      chatSession.js           Per-slug storage key ("supportbot.chat.<slug>") for shared/chatSession.js
       format.js                Date, relative time and plural formatting
       roles.js                 Role constants and each role's home page
       searchParams.js          ?page= read/write helpers
     styles/index.css           Tailwind import, @theme accent color tokens, base focus styles
-widget/                        Embeddable widget; build output widget/dist/widget.js is served by the API at /widget.js
-  README.md                    Planned: Vite library build, Shadow DOM, public key auth
+widget/                        Embeddable widget, plain JavaScript (no framework); IIFE build at widget/dist/widget.js, served by the API at /widget.js
+  package.json  vite.config.js  .env.example  README.md
+  vite.demo.config.js          Serves demo/ on port 5500; fills the embed snippet from widget/.env
+  demo/index.html              Test shop page that loads the widget with the embed snippet
+  src/
+    main.js                    Reads data-key and the API origin from its own <script>, loads config, mounts once per key
+    api.js                     Widget API: config, SSE stream (shared/sseParser.js), feedback
+    chatController.js          Chat state and actions; session in "supportbot.widget.<key>" via shared/chatSession.js
+    widget.js                  Shadow DOM host, launcher button, open/close, focus return
+    panel.js                   Chat panel: header, message log, composer, live region, Escape, focus trap when full screen
+    messageView.js  composer.js  citations.js  chatErrors.js  icons.js  dom.js
+    styles.css                 All widget CSS (px units, teal accent), inlined into the shadow root at build time
+shared/                        Dependency-free ES modules used by client/ and widget/, imported by relative path
+  sseParser.js                 createSSEParser(): SSE text → { event, data }
+  chatSession.js               visitorId (UUID v4) + conversationId per storage key in localStorage (memory fallback)
+package.json                   Root scripts only, no dependencies: build:widget, build:client, build:api, start, demo:widget
 ```
+
+### Build and deployment order
+
+The API serves `widget/dist/widget.js`, so the widget is built before the server starts. Every build runs from the repository root:
+
+1. `npm run build:api` (Render): `npm ci` and `vite build` in `widget/`, then `npm ci --omit=dev` in `server/`. Render's root directory is the repository root, the build command is `npm run build:api` and the start command is `npm start` (runs `server/`'s start script).
+2. `npm run build:client` (Vercel): `npm ci` and `vite build` in `client/`. The client imports `shared/`, so the Vercel project must include files outside `client/` in the build.
+3. `npm run demo:widget` (local testing): builds the widget, then serves `widget/demo` on http://localhost:5500. It needs `widget/.env` and the API running.
+
+If `widget/dist/widget.js` is missing, `GET /widget.js` returns 404 `WIDGET_SCRIPT_NOT_BUILT` and the rest of the API still works.
 
 ---
 
@@ -304,7 +332,7 @@ Register `/conversations/unanswered` **before** `/conversations/:id`.
 
 Conversation list items and the transcript's `conversation` include `channel`.
 
-**Widget routes:** the widget key is public, like a Stripe publishable key; protection comes from the tenant's allowed origins, key rotation and the rate limits. The key is in the URL path, not a header, because CORS preflight requests don't carry custom headers and the server needs the key during the preflight to look up the tenant's allowed origins. Middleware order: validate `:key` → `resolveTenantByKey` → `widgetCors` → (stream only) `chatLimiter` → validate body → `setChatChannel("widget")` → chat controller. `widgetCors` echoes the request Origin in `Access-Control-Allow-Origin` only when it is in `widgetAllowedOrigins`, answers preflights itself (204, methods GET/POST, header Content-Type, max-age 600) and always sends `Vary: Origin`. Other origins get no CORS headers. A malformed key is a 400 `VALIDATION_ERROR`; a well-formed unknown key is a 404 without CORS headers.
+**Widget routes:** the widget key is public, like a Stripe publishable key; protection comes from the tenant's allowed origins, key rotation and the rate limits. The key is in the URL path, not a header, because CORS preflight requests don't carry custom headers and the server needs the key during the preflight to look up the tenant's allowed origins. Middleware order: validate `:key` → `resolveTenantByKey` → `widgetCors` → (stream only) `chatLimiter` → validate body → `setChatChannel("widget")` → chat controller. `widgetCors` echoes the request Origin in `Access-Control-Allow-Origin` only when it is in `widgetAllowedOrigins`, answers preflights itself (204, methods GET/POST, header Content-Type, max-age 600) and always sends `Vary: Origin` and `Cache-Control: no-store` (so a removed origin can't keep using a cached response). Other origins get no CORS headers. A malformed key is a 400 `VALIDATION_ERROR`; a well-formed unknown key is a 404 without CORS headers.
 
 **Widget script:** `GET /widget.js` (outside `/api`) serves `widget/dist/widget.js` with `Cache-Control: public, max-age=300` and `Cross-Origin-Resource-Policy: cross-origin`, or 404 `WIDGET_SCRIPT_NOT_BUILT` if it hasn't been built. `embedSnippet` = `<script src="{PUBLIC_API_ORIGIN}/widget.js" data-key="{widgetKey}" async></script>`.
 
@@ -431,6 +459,8 @@ Human message template:
 | MAX_UPLOAD_MB | Upload size limit | `10` |
 | MAX_DOCS_PER_TENANT | Document cap (assumed) | `50` |
 | VITE_API_BASE_URL | (client) API base URL | `http://localhost:5004/api` |
+| VITE_DEMO_API_ORIGIN | (widget demo page only) Origin of the API that serves `/widget.js` | `http://localhost:5004` |
+| VITE_DEMO_WIDGET_KEY | (widget demo page only) Widget key from the dashboard's Widget page | `pk_...` |
 
 `.env` is git-ignored. Commit `.env.example` with placeholder values. `config/env.js` prints each invalid variable and exits with code 1 if any variable is missing or invalid. `PORT` is the only variable with a default.
 
@@ -464,6 +494,8 @@ Human message template:
 - **Provider wrapping:** `ai/provider.js` is the only file that imports `@langchain/google-genai` or `@google/genai`. It exports `getChatModel({ temperature, streaming })` and `getEmbeddings({ taskType })`, built from `LLM_MODEL`/`EMBEDDING_MODEL`/`EMBEDDING_DIMENSIONS`. To switch providers, edit only this file and the env vars. Changing the embedding model or its dimensions requires re-ingesting all documents.
 - **Logging:** `morgan("dev")` in development. `console.error` of the full error for 500s in the error handler. Never log passwords, tokens, API keys, or full document text.
 - **Frontend:** all HTTP goes through `api/http.js`. Keep tokens in `AuthContext`. Tailwind utility classes, no component library (assumed).
+- **Widget:** plain JavaScript with no runtime dependencies. DOM is built with `createElement`, `textContent` and text nodes, never `innerHTML`. All CSS lives in the shadow root and uses px units, so the host page's styles and root font size can't affect it. The widget never throws into the host page: failures log one `console.warn` prefixed `[SupportBot widget]`.
+- **Shared code:** code used by both `client/` and `widget/` lives in `shared/` as dependency-free ES modules, imported by relative path. `client/vite.config.js` allows `../shared` in `server.fs.allow`.
 
 ---
 
@@ -482,7 +514,7 @@ Human message template:
 11. **Rate limits** (express-rate-limit, `app.set("trust proxy", 1)` on Render):
     `authLimiter` 10 requests / 15 min per IP. `chatLimiter` 20 / min per IP+tenant slug, shared by `/chat/:slug/stream` and `/widget/:key/stream`. `uploadLimiter` 20 / hour per tenant. Global 300 / 15 min per IP.
 12. **Headers and body:** `helmet()`. `express.json({ limit: "50kb" })`. Disable `x-powered-by`.
-13. Escape LLM output: render it as text (React default), never `dangerouslySetInnerHTML`.
+13. Escape LLM output: render it as text (React default, or text nodes and `textContent` in the widget), never `dangerouslySetInnerHTML` or `innerHTML`.
 
 ---
 

@@ -11,6 +11,7 @@ import DocumentsPage from './pages/admin/DocumentsPage.jsx';
 import TeamPage from './pages/admin/TeamPage.jsx';
 import TranscriptPage from './pages/admin/TranscriptPage.jsx';
 import UnansweredPage from './pages/admin/UnansweredPage.jsx';
+import WidgetPage from './pages/admin/WidgetPage.jsx';
 import { ROLES, homePathFor } from './utils/roles.js';
 
 const ADMIN_ONLY = [ROLES.ADMIN];
@@ -56,6 +57,14 @@ export default function App() {
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="conversations/:id" element={<TranscriptPage />} />
           <Route path="unanswered" element={<UnansweredPage />} />
+          <Route
+            path="widget"
+            element={
+              <ProtectedRoute roles={ADMIN_ONLY}>
+                <WidgetPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="team"
             element={

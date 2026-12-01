@@ -186,3 +186,29 @@ export function ArrowDownIcon(props) {
     </Icon>
   );
 }
+
+export function CodeIcon(props) {
+  return (
+    <Icon {...props}>
+      <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
+    </Icon>
+  );
+}
+
+export function CopyIcon(props) {
+  return (
+    <Icon {...props}>
+      <rect x="9" y="9" width="11" height="11" rx="1.5" />
+      <path d="M5 15V5.5A1.5 1.5 0 0 1 6.5 4H15" />
+    </Icon>
+  );
+}
+
+export function KeyIcon(props) {
+  return (
+    <Icon {...props}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 8.5-8.5M16 7l2.5 2.5M18.5 4.5 21 7" />
+    </Icon>
+  );
+}
