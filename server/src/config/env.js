@@ -8,6 +8,8 @@ const JWT_EXPIRES_IN_SECONDS_PATTERN = /^[1-9]\d*$/;
 const JWT_EXPIRES_IN_TIMESPAN_PATTERN = /^[1-9]\d*[smhdwy]$/;
 const WEB_PROTOCOLS = ['http:', 'https:'];
 const ROOT_PATHNAME = '/';
+const MONGODB_SCHEME_PATTERN = /^mongodb(\+srv)?:\/\//;
+const MONGODB_DATABASE_PATTERN = /^[^/?]*\/([^/?]+)/;
 
 const positiveInt = z.coerce.number().int().positive();
 const requiredString = z.string().trim().min(1, 'is required');
@@ -29,10 +31,31 @@ const originString = requiredString
   .refine(isBareOrigin, 'must be an origin like https://api.example.com (no path)')
   .transform((value) => new URL(value).origin);
 
+function mongoDatabaseName(uri) {
+  if (!MONGODB_SCHEME_PATTERN.test(uri)) return null;
+  const hostsAndPath = uri.replace(MONGODB_SCHEME_PATTERN, '').split('@').at(-1);
+  return MONGODB_DATABASE_PATTERN.exec(hostsAndPath)?.[1] ?? null;
+}
+
+const mongoUriString = requiredString
+  .refine((value) => MONGODB_SCHEME_PATTERN.test(value), 'must start with mongodb:// or mongodb+srv://')
+  .refine(
+    (value) => !MONGODB_SCHEME_PATTERN.test(value) || mongoDatabaseName(value) !== null,
+    'must include a database name, like mongodb+srv://user:pass@cluster.mongodb.net/supportbot-prod',
+  );
+
+const originListString = requiredString
+  .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))
+  .refine(
+    (origins) => origins.length > 0 && origins.every(isBareOrigin),
+    'must be comma-separated origins like https://app.example.com (no path)',
+  )
+  .transform((origins) => origins.map((origin) => new URL(origin).origin));
+
 const envSchema = z.object({
   PORT: positiveInt.default(DEFAULT_PORT),
   NODE_ENV: z.enum(['development', 'production', 'test']),
-  MONGODB_URI: requiredString,
+  MONGODB_URI: mongoUriString,
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   JWT_EXPIRES_IN: z
     .string()
@@ -43,9 +66,7 @@ const envSchema = z.object({
       'must be a positive number of seconds (e.g. 3600) or a timespan like 15m, 12h, 1d, 7d',
     )
     .transform((value) => (JWT_EXPIRES_IN_SECONDS_PATTERN.test(value) ? Number(value) : value)),
-  CLIENT_ORIGIN: requiredString.transform((value) =>
-    value.split(',').map((origin) => origin.trim()).filter(Boolean),
-  ),
+  CLIENT_ORIGIN: originListString,
   PUBLIC_API_ORIGIN: originString,
   GOOGLE_API_KEY: requiredString,
   LLM_MODEL: requiredString,

@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import ChatWindow from '../components/ChatWindow.jsx';
+import SlowServerNotice from '../components/SlowServerNotice.jsx';
 import Spinner from '../components/Spinner.jsx';
 import { AlertIcon, ChatIcon } from '../components/Icons.jsx';
 import { useApiGet } from '../hooks/useApiGet.js';
@@ -56,6 +57,7 @@ export default function ChatPage() {
     return (
       <CenteredMessage>
         <Spinner className="h-7 w-7 text-accent-700" label="Loading chat" />
+        <SlowServerNotice active className="max-w-sm text-sm text-stone-500" />
       </CenteredMessage>
     );
   }

@@ -13,17 +13,21 @@ const FEEDBACK_STATUS_TEXT = {
   error: "Couldn't save your feedback. Try again.",
 };
 const RETRY_FOCUS_KEY = 'retry';
+const SLOW_REPLY_TEXT = 'Still working on it. The first message after a quiet period can take up to a minute.';
 
 export function botAvatar(size) {
   return h('span', { className: `sb-avatar sb-avatar--${size}`, 'aria-hidden': 'true' }, icon('chat'));
 }
 
 function typingIndicator() {
-  return h(
-    'span',
-    { className: 'sb-typing', 'aria-hidden': 'true' },
-    Array.from({ length: TYPING_DOT_COUNT }, () => h('span', { className: 'sb-typing-dot' })),
-  );
+  return [
+    h(
+      'span',
+      { className: 'sb-typing', 'aria-hidden': 'true' },
+      Array.from({ length: TYPING_DOT_COUNT }, () => h('span', { className: 'sb-typing-dot' })),
+    ),
+    h('p', { className: 'sb-slow-hint', text: SLOW_REPLY_TEXT }),
+  ];
 }
 
 function errorNotice(error, onRetry) {

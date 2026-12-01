@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: supportbot-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm run build:api
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: PUBLIC_API_ORIGIN
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: EMBEDDING_MODEL
+        sync: false
+      - key: EMBEDDING_DIMENSIONS
+        sync: false
+      - key: VECTOR_INDEX_NAME
+        sync: false
+      - key: RAG_TOP_K
+        sync: false
+      - key: RAG_NUM_CANDIDATES
+        sync: false
+      - key: RAG_SIMILARITY_THRESHOLD
+        sync: false
+      - key: RAG_HISTORY_MESSAGES
+        sync: false
+      - key: MAX_MESSAGE_CHARS
+        sync: false
+      - key: MAX_UPLOAD_MB
+        sync: false
+      - key: MAX_DOCS_PER_TENANT
+        sync: false

@@ -3,6 +3,7 @@ import AuthLayout from '../components/AuthLayout.jsx';
 import Button from '../components/Button.jsx';
 import FormField from '../components/FormField.jsx';
 import { Alert } from '../components/PageState.jsx';
+import SlowServerNotice from '../components/SlowServerNotice.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useApiForm } from '../hooks/useApiForm.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
@@ -65,6 +66,7 @@ export default function LoginPage() {
         <Button type="submit" className="w-full" disabled={form.submitting}>
           {form.submitting ? 'Logging in…' : 'Log in'}
         </Button>
+        <SlowServerNotice active={form.submitting} className="text-center text-sm text-stone-500" />
       </form>
     </AuthLayout>
   );

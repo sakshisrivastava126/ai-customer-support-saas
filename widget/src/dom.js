@@ -1,7 +1,7 @@
 const EVENT_PREFIX = 'on';
 
 function appendChildren(element, children) {
-  for (const child of [children].flat()) {
+  for (const child of [children].flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
     element.append(child);
   }

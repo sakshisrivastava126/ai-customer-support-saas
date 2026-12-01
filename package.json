@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
-    "build:widget": "npm ci --prefix widget && npm run build --prefix widget",
-    "build:client": "npm ci --prefix client && npm run build --prefix client",
+    "build:widget": "npm ci --include=dev --prefix widget && npm run build --prefix widget",
+    "build:client": "npm ci --include=dev --prefix client && npm run build --prefix client",
     "build:api": "npm run build:widget && npm ci --prefix server --omit=dev",
     "start": "npm start --prefix server",
     "demo:widget": "npm run build --prefix widget && npm run demo --prefix widget"

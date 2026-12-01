@@ -1,12 +1,16 @@
 import Button from './Button.jsx';
+import SlowServerNotice from './SlowServerNotice.jsx';
 import Spinner from './Spinner.jsx';
 import { AlertIcon } from './Icons.jsx';
 
 export function LoadingState({ label = 'Loading' }) {
   return (
-    <div className="flex items-center justify-center gap-3 rounded-xl border border-stone-200 bg-white px-6 py-16 text-sm text-stone-500">
-      <Spinner className="h-5 w-5 text-accent-700" />
-      <span role="status">{label}…</span>
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-stone-200 bg-white px-6 py-16 text-center text-sm text-stone-500">
+      <div className="flex items-center gap-3">
+        <Spinner className="h-5 w-5 text-accent-700" />
+        <span role="status">{label}…</span>
+      </div>
+      <SlowServerNotice active className="max-w-sm text-sm text-stone-500" />
     </div>
   );
 }

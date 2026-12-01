@@ -1,9 +1,11 @@
 import { CitationText, SourceList } from './Citations.jsx';
 import FeedbackButtons from './FeedbackButtons.jsx';
+import SlowServerNotice, { SLOW_CHAT_NOTICE_MS } from './SlowServerNotice.jsx';
 import { AlertIcon, ChatIcon } from './Icons.jsx';
 import { canRetryChatError, describeChatError } from '../utils/chatErrors.js';
 
 const TYPING_DOT_DELAYS_MS = [0, 150, 300];
+const SLOW_CHAT_MESSAGE = 'Still working on it. The first message after a quiet period can take up to a minute.';
 
 export function BotAvatar({ large = false }) {
   const size = large ? 'h-10 w-10' : 'h-8 w-8';
@@ -80,6 +82,12 @@ function AssistantBubble({ message, botName, onRetry, onFeedback, canRetry }) {
           >
             <span className="sr-only">{botName} said: </span>
             {message.status === 'pending' ? <TypingIndicator /> : <CitationText text={message.text} sources={message.sources} />}
+            <SlowServerNotice
+              active={message.status === 'pending'}
+              delayMs={SLOW_CHAT_NOTICE_MS}
+              message={SLOW_CHAT_MESSAGE}
+              className="mt-1 text-xs text-stone-500"
+            />
             {isFinished && <SourceList sources={message.sources} />}
           </div>
         )}

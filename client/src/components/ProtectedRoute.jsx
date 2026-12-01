@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext.jsx';
 import { homePathFor } from '../utils/roles.js';
 import Button from './Button.jsx';
+import SlowServerNotice from './SlowServerNotice.jsx';
 import Spinner from './Spinner.jsx';
 import { AlertIcon } from './Icons.jsx';
 
@@ -17,6 +18,7 @@ export default function ProtectedRoute({ roles, children }) {
     return (
       <FullPageMessage>
         <Spinner className="h-7 w-7 text-accent-700" label="Restoring your session" />
+        <SlowServerNotice active className="max-w-sm text-sm text-stone-500" />
       </FullPageMessage>
     );
   }

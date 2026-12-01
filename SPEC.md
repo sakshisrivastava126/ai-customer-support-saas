@@ -145,6 +145,7 @@ server/
     createVectorIndex.js       npm run index:create: creates the Atlas vector index, safe to rerun
 client/
   index.html  vite.config.js  package.json  .env.example
+  vercel.json                  Vercel SPA rewrite: every path → index.html
                                Tailwind CSS 4 via @tailwindcss/vite; no tailwind.config.js (theme in styles/index.css)
   src/
     main.jsx                   React root + router
@@ -160,6 +161,7 @@ client/
       useApiForm.js            Form values, API field errors, submit state
       useDocumentTitle.js      Sets the browser tab title per page
       useCopyToClipboard.js    copy(text) with idle/copied/failed state
+      useDelayedFlag.js        true once a condition has held for N ms
     pages/
       LoginPage.jsx  SignupPage.jsx
       admin/DocumentsPage.jsx        Upload + table with StatusBadge, delete
@@ -176,6 +178,7 @@ client/
       AuthLayout.jsx  BrandMark.jsx  Button.jsx  ConfirmDialog.jsx  CopyChatLinkButton.jsx
       FormField.jsx  Icons.jsx  PageHeader.jsx  PageState.jsx  Pagination.jsx  Spinner.jsx
       ChannelBadge.jsx               "Link" or "Widget" badge for a conversation's channel
+      SlowServerNotice.jsx           "Server is waking up" note shown after a request has taken 5 s (chat: 8 s)
     utils/
       apiErrors.js             API validation details → per-field and per-list-item messages
       chatErrors.js            Chat error codes → visitor-facing messages, retryable or not
@@ -200,17 +203,21 @@ shared/                        Dependency-free ES modules used by client/ and wi
   sseParser.js                 createSSEParser(): SSE text → { event, data }
   chatSession.js               visitorId (UUID v4) + conversationId per storage key in localStorage (memory fallback)
 package.json                   Root scripts only, no dependencies: build:widget, build:client, build:api, start, demo:widget
+render.yaml                    Render blueprint: one free web service (Singapore), env vars listed with sync: false
+DEPLOYMENT.md                  Step-by-step production deployment guide (Atlas, Render, Vercel)
 ```
 
 ### Build and deployment order
 
 The API serves `widget/dist/widget.js`, so the widget is built before the server starts. Every build runs from the repository root:
 
-1. `npm run build:api` (Render): `npm ci` and `vite build` in `widget/`, then `npm ci --omit=dev` in `server/`. Render's root directory is the repository root, the build command is `npm run build:api` and the start command is `npm start` (runs `server/`'s start script).
-2. `npm run build:client` (Vercel): `npm ci` and `vite build` in `client/`. The client imports `shared/`, so the Vercel project must include files outside `client/` in the build.
+1. `npm run build:api` (Render): `npm ci --include=dev` and `vite build` in `widget/`, then `npm ci --omit=dev` in `server/`. `--include=dev` is required because Render sets `NODE_ENV=production` during the build, and `npm ci` then skips devDependencies such as Vite. `render.yaml` defines the service: repository root as root directory, build command `npm run build:api`, start command `npm start` (runs `server/`'s start script), health check `/api/health`, region Singapore (closest to the Atlas cluster in GCP Mumbai), free plan. `PORT` is set by Render.
+2. Vercel builds `client/` with its defaults (`npm install`, `npm run build`, output `dist`). Root directory `client`, with "Include files outside the root directory in the Build Step" enabled because the client imports `shared/`. `client/vercel.json` rewrites all paths to `index.html`. `VITE_API_BASE_URL` is read at build time, so changing it needs a redeploy. Don't set `NODE_ENV` on Vercel. `npm run build:client` runs the same build from the repository root.
 3. `npm run demo:widget` (local testing): builds the widget, then serves `widget/demo` on http://localhost:5500. It needs `widget/.env` and the API running.
 
 If `widget/dist/widget.js` is missing, `GET /widget.js` returns 404 `WIDGET_SCRIPT_NOT_BUILT` and the rest of the API still works.
+
+Node 22 is pinned with `engines`: `22.x` in the root and `server/` package.json (Render reads the root one), `>=22.22.0 <23` in `client/` (Vercel). Production uses a separate database, `supportbot-prod`, on the same Atlas cluster, with its own vector index (`npm run index:create` with the production `MONGODB_URI`), database user and `JWT_SECRET`. DEPLOYMENT.md has the full procedure.
 
 ---
 
@@ -444,10 +451,10 @@ Human message template:
 |---|---|---|
 | PORT | API port (optional, defaults to `5004`) | `5004` |
 | NODE_ENV | `development` \| `production` \| `test` | `development` |
-| MONGODB_URI | Atlas connection string | `mongodb+srv://user:pass@cluster0.x.mongodb.net/supportbot` |
+| MONGODB_URI | Atlas connection string; must include the database name (production: `supportbot-prod`) | `mongodb+srv://user:pass@cluster0.x.mongodb.net/supportbot` |
 | JWT_SECRET | HS256 signing secret, ≥ 32 chars | `change-me-to-64-random-chars` |
 | JWT_EXPIRES_IN | Token lifetime | `1d` |
-| CLIENT_ORIGIN | Comma-separated CORS allowlist | `http://localhost:5170,https://supportbot.vercel.app` |
+| CLIENT_ORIGIN | Comma-separated CORS allowlist of bare origins (a trailing slash is removed) | `http://localhost:5170,https://supportbot.vercel.app` |
 | PUBLIC_API_ORIGIN | Public origin of this API (no path), used in the widget embed snippet | `http://localhost:5004` |
 | GOOGLE_API_KEY | Gemini API key | `AIza...` |
 | LLM_MODEL | Chat model name | `gemini-3.5-flash-lite` (assumed) |
@@ -465,7 +472,7 @@ Human message template:
 | VITE_DEMO_API_ORIGIN | (widget demo page only) Origin of the API that serves `/widget.js` | `http://localhost:5004` |
 | VITE_DEMO_WIDGET_KEY | (widget demo page only) Widget key from the dashboard's Widget page | `pk_...` |
 
-`.env` is git-ignored. Commit `.env.example` with placeholder values. `config/env.js` prints each invalid variable and exits with code 1 if any variable is missing or invalid. `PORT` is the only variable with a default.
+`.env` is git-ignored. Commit `.env.example` with placeholder values. `config/env.js` prints each invalid variable and exits with code 1 if any variable is missing or invalid. `PORT` is the only variable with a default (Render sets it in production). On connect the API logs the database name, never the connection string.
 
 ---
 

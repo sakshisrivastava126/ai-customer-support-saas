@@ -432,6 +432,23 @@
   animation-delay: 300ms;
 }
 
+.sb-slow-hint {
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: 12px;
+  color: var(--sb-stone-500);
+  animation: sb-reveal 0s linear 8s forwards;
+}
+
+@keyframes sb-reveal {
+  to {
+    max-height: 120px;
+    margin-top: 4px;
+    visibility: visible;
+  }
+}
+
 @keyframes sb-bounce {
   0%,
   100% {
