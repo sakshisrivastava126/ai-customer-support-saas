@@ -23,9 +23,12 @@ SupportBot is a multi-tenant SaaS for small and medium businesses that want an A
 7. Admin panel: document manager with status badges, conversation list + transcript view, unanswered-questions list.
 8. Public chat UI at `/chat/:tenantSlug` with streaming text, citations, and thumbs up/down feedback.
 
+### Embeddable widget (moved from STRETCH)
+- **Backend: built.** Per-tenant public widget keys with rotation, per-tenant allowed origins, widget routes `/api/widget/:key/*` with their own CORS, admin widget settings routes, `GET /widget.js`, and the conversation `channel` field (sections 5, 6 and 10).
+- **Widget bundle: in progress.** `widget/dist/widget.js`, a Shadow DOM bundle loaded by the embed snippet.
+
 ### STRETCH (not designed here; do not build until the MVP is done)
 - Evaluation golden set (question → expected answer/source) and scoring script
-- Embeddable widget bundle (Shadow DOM, per-tenant public keys)
 - Analytics page (volume, answer rate, feedback ratio)
 - Hybrid search (vector + Atlas full-text) and reranker
 - LangSmith tracing
@@ -94,9 +97,13 @@ server/
       index.js                 Mounts all routers under /api
       auth.routes.js  users.routes.js  documents.routes.js
       chat.routes.js  conversations.routes.js  public.routes.js  health.routes.js
+      widget.routes.js         /api/widget/:key/* (public, per-tenant CORS)
+      widgetSettings.routes.js /api/widget-settings/* (admin)
+      widgetScript.routes.js   GET /widget.js, mounted in app.js outside /api
     controllers/               Read req, call services, send res. No DB queries
       auth.controller.js  users.controller.js  documents.controller.js
       chat.controller.js  conversations.controller.js  public.controller.js
+      widgetSettings.controller.js  widgetScript.controller.js
     services/                  Business logic + DB access. No req/res objects
       auth.service.js          Signup (tenant + admin), login, token signing
       user.service.js          Staff user creation, password hashing, toPublicUser()
@@ -105,6 +112,7 @@ server/
       vectorStore.service.js   insertChunks(), searchChunks({tenantId, embedding, k}) via $vectorSearch
       rag.service.js           rewriteQuery(), retrieve(), buildContext(), streamAnswer()
       conversation.service.js  Conversation/Message persistence, history, unanswered list
+      widget.service.js        Widget key generation/rotation, allowed origins, key lookup, widget.js path
     ai/
       provider.js              ONLY file importing a provider SDK: getChatModel(), getEmbeddings()
       prompts.js               ChatPromptTemplates: REWRITE_PROMPT, ANSWER_PROMPT, FALLBACK_TEXT
@@ -118,9 +126,13 @@ server/
       rateLimiters.js          authLimiter, chatLimiter, uploadLimiter (express-rate-limit)
       upload.js                multer config (memory storage, size + type checks)
       resolveTenant.js         :slug → req.tenant (404 if missing)
+      resolveTenantByKey.js    :key → req.tenant (404 WIDGET_NOT_FOUND if missing)
+      widgetCors.js            CORS for widget routes from the tenant's widgetAllowedOrigins
+      chatChannel.js           setChatChannel("link"|"widget") → req.chatChannel
       errorHandler.js          errorHandler + notFound; converts errors to the standard error JSON
     validators/                zod schemas per route group
       auth.schemas.js  users.schemas.js  documents.schemas.js  chat.schemas.js  conversations.schemas.js
+      widget.schemas.js
     utils/
       AppError.js              class AppError(status, code, message, details?)
       sse.js                   initSSE(res), sendEvent(res, event, data), endSSE(res)
@@ -165,7 +177,7 @@ client/
       roles.js                 Role constants and each role's home page
       searchParams.js          ?page= read/write helpers
     styles/index.css           Tailwind import, @theme accent color tokens, base focus styles
-widget/                        STRETCH: placeholder only during the MVP
+widget/                        Embeddable widget; build output widget/dist/widget.js is served by the API at /widget.js
   README.md                    Planned: Vite library build, Shadow DOM, public key auth
 ```
 
@@ -182,7 +194,10 @@ Tenant
   ownerId         ObjectId ref User, required
   settings.botName         String default "Support Assistant"
   settings.welcomeMessage  String default "Hi! How can I help you today?"
-  Indexes: { slug: 1 } unique
+  widgetKey       String   "pk_" + 32 base64url chars from node:crypto (24 random bytes); public, not secret.
+                           Set at signup; tenants created earlier get one the first time an admin reads widget settings
+  widgetAllowedOrigins [String] default [], max 10; normalized origins like "https://shop.example.com"
+  Indexes: { slug: 1 } unique, { widgetKey: 1 } unique with partialFilterExpression { widgetKey: { $type: "string" } }
 
 User
   tenantId        ObjectId ref Tenant, required
@@ -223,6 +238,7 @@ Conversation
   messageCount    Number   default 0
   unansweredCount Number   default 0
   lastMessageAt   Date     default now
+  channel         String   enum ["link","widget"], default "link" (route that created it; missing on older docs = "link")
   Indexes: { tenantId: 1, lastMessageAt: -1, unansweredCount: 1 }
 
 Message                                       (separate collection) (assumed)
@@ -277,8 +293,20 @@ Base path `/api`. Auth = `Authorization: Bearer <jwt>`. Lists return `{ items, p
 | GET | /conversations | Yes | admin, user | `?page&limit&unansweredOnly` | list of Conversation | Tenant conversations by lastMessageAt desc |
 | GET | /conversations/:id | Yes | admin, user | – | `{ conversation, messages }` | Full transcript |
 | GET | /conversations/unanswered | Yes | admin, user | `?page&limit` | list of `{ messageId, conversationId, query, rewrittenQuery, createdAt }` | Assistant messages with `answered:false` |
+| GET | /widget/:key/config | No (widget key) | – | – | `{ name, botName, welcomeMessage }` | Widget config; 404 `WIDGET_NOT_FOUND` for an unknown or rotated key |
+| POST | /widget/:key/stream | No (widget key) | – | `{ message, conversationId?, visitorId }` | `text/event-stream` (same events) | Same as /chat/:slug/stream; conversation channel "widget" |
+| POST | /widget/:key/feedback | No (widget key) | – | `{ messageId, visitorId, rating }` | `{ ok:true }` | Same as /chat/:slug/feedback |
+| GET | /widget-settings | Yes | admin | – | `{ widgetKey, allowedOrigins, embedSnippet }` | Generates the key on first read for older tenants |
+| POST | /widget-settings/origins | Yes | admin | `{ allowedOrigins: string[] }` (max 10) | `{ widgetKey, allowedOrigins, embedSnippet }` | Replaces the list; entries normalized to lowercase origins, duplicates removed |
+| POST | /widget-settings/rotate-key | Yes | admin | – | `{ widgetKey, allowedOrigins, embedSnippet }` | New key; the old key stops working immediately |
 
 Register `/conversations/unanswered` **before** `/conversations/:id`.
+
+Conversation list items and the transcript's `conversation` include `channel`.
+
+**Widget routes:** the widget key is public, like a Stripe publishable key; protection comes from the tenant's allowed origins, key rotation and the rate limits. The key is in the URL path, not a header, because CORS preflight requests don't carry custom headers and the server needs the key during the preflight to look up the tenant's allowed origins. Middleware order: validate `:key` → `resolveTenantByKey` → `widgetCors` → (stream only) `chatLimiter` → validate body → `setChatChannel("widget")` → chat controller. `widgetCors` echoes the request Origin in `Access-Control-Allow-Origin` only when it is in `widgetAllowedOrigins`, answers preflights itself (204, methods GET/POST, header Content-Type, max-age 600) and always sends `Vary: Origin`. Other origins get no CORS headers. A malformed key is a 400 `VALIDATION_ERROR`; a well-formed unknown key is a 404 without CORS headers.
+
+**Widget script:** `GET /widget.js` (outside `/api`) serves `widget/dist/widget.js` with `Cache-Control: public, max-age=300` and `Cross-Origin-Resource-Policy: cross-origin`, or 404 `WIDGET_SCRIPT_NOT_BUILT` if it hasn't been built. `embedSnippet` = `<script src="{PUBLIC_API_ORIGIN}/widget.js" data-key="{widgetKey}" async></script>`.
 
 **Health route exception:** the health handler stays inline in `health.routes.js`. This is the only exception to the rule that routes contain no logic. There is no `health.controller.js`.
 
@@ -389,6 +417,7 @@ Human message template:
 | JWT_SECRET | HS256 signing secret, ≥ 32 chars | `change-me-to-64-random-chars` |
 | JWT_EXPIRES_IN | Token lifetime | `1d` |
 | CLIENT_ORIGIN | Comma-separated CORS allowlist | `http://localhost:5173,https://supportbot.vercel.app` |
+| PUBLIC_API_ORIGIN | Public origin of this API (no path), used in the widget embed snippet | `http://localhost:5004` |
 | GOOGLE_API_KEY | Gemini API key | `AIza...` |
 | LLM_MODEL | Chat model name | `gemini-3.5-flash-lite` (assumed) |
 | EMBEDDING_MODEL | Embedding model name | `gemini-embedding-001` (assumed) |
@@ -413,7 +442,7 @@ Human message template:
 - **No comments in code.** Make code explain itself with clear names and named constants (e.g. `RATE_LIMIT_WINDOW_MS`, `SHUTDOWN_TIMEOUT_MS`) instead of magic numbers. Section headings in `.env.example` are allowed.
 - **Naming:** files `camelCase` + role suffix (`document.service.js`, `auth.routes.js`). Models `PascalCase` singular. Variables/functions `camelCase`, constants `UPPER_SNAKE`. React components `PascalCase.jsx`. URL paths are lowercase plural nouns.
 - **Layers:** routes = path + middleware chain only (sole exception: inline health handler, see section 6). Controllers = read `req`, call services, shape `res`. Services = all logic + Mongoose queries, take plain args (`tenantId` first). Middleware = cross-cutting concerns. Controllers never import models, and services never touch `req`/`res`.
-- **Middleware order in `app.js`:** disable `x-powered-by`, `trust proxy` 1, helmet, cors, morgan (development only), global rate limiter, `express.json({ limit: "50kb" })`, routes at `/api`, `notFound`, `errorHandler`. Logging and rate limiting come before body parsing, so malformed requests are still logged and rate limited.
+- **Middleware order in `app.js`:** disable `x-powered-by`, `trust proxy` 1, helmet, cors (skipped for `/api/widget/*`, which uses `widgetCors`), morgan (development only), global rate limiter, `express.json({ limit: "50kb" })`, `/widget.js`, routes at `/api`, `notFound`, `errorHandler`. Logging and rate limiting come before body parsing, so malformed requests are still logged and rate limited.
 - **Never apply compression middleware to the SSE chat route.**
 - **Async errors:** Express 5 (assumed), so rejected promises in handlers reach the error handler automatically. Don't write `try/catch` just to call `next(err)`. Throw `new AppError(status, code, message, details?)` for expected failures.
 - **Error response format** (always this shape):
@@ -449,9 +478,9 @@ Human message template:
 7. **Prompt injection:** retrieved text only goes inside `<context>…</context>`. Strip the literal strings `<context>` and `</context>` from chunk text and user input before building prompts. Never put user input in the system message.
 8. **Secrets:** only in env vars. Never commit, log, or return them. The client gets only `VITE_*` vars. `passwordHash` has `select: false` and is never serialized.
 9. **Auth:** bcrypt cost 12. JWT HS256 with payload `{ sub, tenantId, role }` only. Login failures return the same 401 message for unknown email and wrong password.
-10. **CORS:** allow only origins in `CLIENT_ORIGIN`. Methods GET/POST/DELETE, allowed header `Authorization, Content-Type`. No wildcard in production.
+10. **CORS:** allow only origins in `CLIENT_ORIGIN`. Methods GET/POST/DELETE, allowed header `Authorization, Content-Type`. No wildcard in production. Exception: `/api/widget/:key/*` allows only the tenant's `widgetAllowedOrigins` (see section 6). CORS is enforced by browsers only, so requests without an Origin header still work.
 11. **Rate limits** (express-rate-limit, `app.set("trust proxy", 1)` on Render):
-    `authLimiter` 10 requests / 15 min per IP. `chatLimiter` 20 / min per IP+slug. `uploadLimiter` 20 / hour per tenant. Global 300 / 15 min per IP.
+    `authLimiter` 10 requests / 15 min per IP. `chatLimiter` 20 / min per IP+tenant slug, shared by `/chat/:slug/stream` and `/widget/:key/stream`. `uploadLimiter` 20 / hour per tenant. Global 300 / 15 min per IP.
 12. **Headers and body:** `helmet()`. `express.json({ limit: "50kb" })`. Disable `x-powered-by`.
 13. Escape LLM output: render it as text (React default), never `dangerouslySetInnerHTML`.
 
@@ -467,7 +496,7 @@ Human message template:
 - Multi-language UI, custom widget theming
 - Redis/BullMQ, separate worker service, horizontal scaling
 - Fine-tuning, multi-model routing, agents/tools
-- Everything listed under STRETCH until the MVP is complete
+- Everything listed under STRETCH until the MVP is complete (the embeddable widget has moved out of STRETCH; see section 2)
 
 ---
 

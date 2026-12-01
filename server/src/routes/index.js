@@ -6,6 +6,8 @@ import documentsRoutes from './documents.routes.js';
 import chatRoutes from './chat.routes.js';
 import publicRoutes from './public.routes.js';
 import conversationsRoutes from './conversations.routes.js';
+import widgetRoutes from './widget.routes.js';
+import widgetSettingsRoutes from './widgetSettings.routes.js';
 
 const router = Router();
 
@@ -16,5 +18,7 @@ router.use('/documents', documentsRoutes);
 router.use('/public', publicRoutes);
 router.use('/chat', chatRoutes);
 router.use('/conversations', conversationsRoutes);
+router.use('/widget', widgetRoutes);
+router.use('/widget-settings', widgetSettingsRoutes);
 
 export default router;

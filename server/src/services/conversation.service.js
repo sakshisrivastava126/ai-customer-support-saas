@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Conversation } from '../models/Conversation.js';
+import { Conversation, DEFAULT_CONVERSATION_CHANNEL } from '../models/Conversation.js';
 import { Message } from '../models/Message.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -20,6 +20,7 @@ export function toPublicConversation(conversation) {
     messageCount: conversation.messageCount,
     unansweredCount: conversation.unansweredCount,
     lastMessageAt: conversation.lastMessageAt,
+    channel: conversation.channel ?? DEFAULT_CONVERSATION_CHANNEL,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt,
   };
@@ -81,13 +82,13 @@ export function newMessageId() {
   return new mongoose.Types.ObjectId();
 }
 
-export async function getOrCreateConversation(tenantId, { conversationId, visitorId, firstMessage }) {
+export async function getOrCreateConversation(tenantId, { conversationId, visitorId, firstMessage, channel }) {
   if (conversationId) {
     const conversation = await Conversation.findOne({ _id: conversationId, tenantId, visitorId }).lean();
     if (!conversation) throw conversationNotFoundError();
     return conversation;
   }
-  const conversation = await Conversation.create({ tenantId, visitorId, title: toTitle(firstMessage) });
+  const conversation = await Conversation.create({ tenantId, visitorId, title: toTitle(firstMessage), channel });
   return conversation.toObject();
 }
 

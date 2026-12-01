@@ -6,9 +6,28 @@ dotenv.config({ quiet: true });
 const DEFAULT_PORT = 5004;
 const JWT_EXPIRES_IN_SECONDS_PATTERN = /^[1-9]\d*$/;
 const JWT_EXPIRES_IN_TIMESPAN_PATTERN = /^[1-9]\d*[smhdwy]$/;
+const WEB_PROTOCOLS = ['http:', 'https:'];
+const ROOT_PATHNAME = '/';
 
 const positiveInt = z.coerce.number().int().positive();
 const requiredString = z.string().trim().min(1, 'is required');
+
+function isBareOrigin(value) {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return (
+    WEB_PROTOCOLS.includes(url.protocol) &&
+    url.pathname === ROOT_PATHNAME &&
+    !url.search &&
+    !url.hash &&
+    !url.username &&
+    !url.password
+  );
+}
+
+const originString = requiredString
+  .refine(isBareOrigin, 'must be an origin like https://api.example.com (no path)')
+  .transform((value) => new URL(value).origin);
 
 const envSchema = z.object({
   PORT: positiveInt.default(DEFAULT_PORT),
@@ -27,6 +46,7 @@ const envSchema = z.object({
   CLIENT_ORIGIN: requiredString.transform((value) =>
     value.split(',').map((origin) => origin.trim()).filter(Boolean),
   ),
+  PUBLIC_API_ORIGIN: originString,
   GOOGLE_API_KEY: requiredString,
   LLM_MODEL: requiredString,
   EMBEDDING_MODEL: requiredString,
@@ -61,6 +81,7 @@ export const config = Object.freeze({
   jwtSecret: env.JWT_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   clientOrigin: Object.freeze(env.CLIENT_ORIGIN),
+  publicApiOrigin: env.PUBLIC_API_ORIGIN,
   googleApiKey: env.GOOGLE_API_KEY,
   llmModel: env.LLM_MODEL,
   embeddingModel: env.EMBEDDING_MODEL,

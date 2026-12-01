@@ -99,7 +99,7 @@ function event(name, data) {
   return { event: name, data };
 }
 
-export async function* streamChatReply(tenant, { message, conversationId, visitorId }, { signal } = {}) {
+export async function* streamChatReply(tenant, { message, conversationId, visitorId }, { signal, channel } = {}) {
   const startedAt = Date.now();
   const tenantId = tenant._id;
 
@@ -107,6 +107,7 @@ export async function* streamChatReply(tenant, { message, conversationId, visito
     conversationId,
     visitorId,
     firstMessage: message,
+    channel,
   });
   const userMessage = await conversationService.saveUserMessage(tenantId, conversation._id, message);
   const assistantMessageId = conversationService.newMessageId();

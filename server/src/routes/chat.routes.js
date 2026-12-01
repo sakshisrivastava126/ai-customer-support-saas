@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as chatController from '../controllers/chat.controller.js';
+import { setChatChannel } from '../middleware/chatChannel.js';
 import { chatLimiter } from '../middleware/rateLimiters.js';
 import { resolveTenant } from '../middleware/resolveTenant.js';
 import { validate } from '../middleware/validate.js';
@@ -17,6 +18,7 @@ router.post(
   validate(tenantSlugParamsSchema, 'params'),
   validate(streamChatBodySchema, 'body'),
   resolveTenant,
+  setChatChannel('link'),
   chatController.streamChat,
 );
 

@@ -8,6 +8,10 @@ const CHAT_MAX_REQUESTS = 20;
 const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 const UPLOAD_MAX_REQUESTS = 20;
 
+function chatTenantKey(req) {
+  return String(req.tenant?.slug ?? req.params.slug).toLowerCase();
+}
+
 function rejectAsRateLimited(req, res, next) {
   next(new AppError(429, 'RATE_LIMITED', 'Too many requests, please try again later'));
 }
@@ -34,6 +38,6 @@ export const chatLimiter = rateLimit({
   limit: CHAT_MAX_REQUESTS,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  keyGenerator: (req) => `chat:${ipKeyGenerator(req.ip)}:${String(req.params.slug).toLowerCase()}`,
+  keyGenerator: (req) => `chat:${ipKeyGenerator(req.ip)}:${chatTenantKey(req)}`,
   handler: rejectAsRateLimited,
 });

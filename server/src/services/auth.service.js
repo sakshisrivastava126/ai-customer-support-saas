@@ -12,6 +12,7 @@ import {
   toPublicUser,
   verifyPassword,
 } from './user.service.js';
+import { generateWidgetKey } from './widget.service.js';
 
 const JWT_ALGORITHM = 'HS256';
 const ADMIN_ROLE = 'admin';
@@ -95,7 +96,7 @@ function createTenantWithAdmin({ name, email, passwordHash, companyName }) {
 
   return mongoose.connection.transaction(async (session) => {
     const [tenant] = await Tenant.create(
-      [{ _id: tenantId, name: companyName, slug, ownerId: userId }],
+      [{ _id: tenantId, name: companyName, slug, ownerId: userId, widgetKey: generateWidgetKey() }],
       { session },
     );
     const [user] = await User.create(

@@ -15,7 +15,10 @@ export async function streamChat(req, res) {
   const abortController = new AbortController();
   res.on('close', () => abortController.abort());
 
-  const events = ragService.streamChatReply(req.tenant, req.body, { signal: abortController.signal });
+  const events = ragService.streamChatReply(req.tenant, req.body, {
+    signal: abortController.signal,
+    channel: req.chatChannel,
+  });
   const first = await events.next();
 
   initSSE(res);

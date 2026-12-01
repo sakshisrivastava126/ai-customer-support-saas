@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
 const MAX_TITLE_LENGTH = 80;
+export const CONVERSATION_CHANNELS = Object.freeze(['link', 'widget']);
+export const DEFAULT_CONVERSATION_CHANNEL = 'link';
 
 const conversationSchema = new mongoose.Schema(
   {
@@ -10,6 +12,7 @@ const conversationSchema = new mongoose.Schema(
     messageCount: { type: Number, default: 0 },
     unansweredCount: { type: Number, default: 0 },
     lastMessageAt: { type: Date, default: Date.now },
+    channel: { type: String, enum: CONVERSATION_CHANNELS, default: DEFAULT_CONVERSATION_CHANNEL },
   },
   { timestamps: true },
 );
